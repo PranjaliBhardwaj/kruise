@@ -69,6 +69,7 @@ var _ = SIGDescribe("PodUnavailableBudget", func() {
 		})
 
 		ginkgo.It("PodUnavailableBudget selector no matched pods", func() {
+			ctx := context.Background()
 			// create deployment
 			deployment := tester.NewBaseDeployment(ns)
 			deployment.Spec.Selector.MatchLabels["pub-controller"] = "false"
@@ -92,7 +93,7 @@ var _ = SIGDescribe("PodUnavailableBudget", func() {
 			setPubStatus(expectStatus)
 			var err error
 			gomega.Eventually(func() *policyv1alpha1.PodUnavailableBudgetStatus {
-				pub, err = kc.PolicyV1alpha1().PodUnavailableBudgets(pub.Namespace).Get(context.TODO(), pub.Name, metav1.GetOptions{})
+				pub, err = kc.PolicyV1alpha1().PodUnavailableBudgets(pub.Namespace).Get(ctx, pub.Name, metav1.GetOptions{})
 				gomega.Expect(err).NotTo(gomega.HaveOccurred())
 				nowStatus := &pub.Status
 				setPubStatus(nowStatus)
@@ -102,6 +103,8 @@ var _ = SIGDescribe("PodUnavailableBudget", func() {
 		})
 
 		ginkgo.It("PodUnavailableBudget selector pods and delete deployment ignore", func() {
+			ctx := context.Background()
+			
 			// create pub
 			pub := tester.NewBasePub(ns)
 			pub.Spec.MaxUnavailable = &intstr.IntOrString{
@@ -140,7 +143,7 @@ var _ = SIGDescribe("PodUnavailableBudget", func() {
 			pods, err := sidecarTester.GetSelectorPods(deployment.Namespace, deployment.Spec.Selector)
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			gomega.Expect(pods).To(gomega.HaveLen(1))
-			err = c.CoreV1().Pods(deployment.Namespace).Evict(context.TODO(), &policy.Eviction{
+			err = c.CoreV1().Pods(deployment.Namespace).Evict(ctx, &policy.Eviction{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: pods[0].Name,
 				},
@@ -155,10 +158,10 @@ var _ = SIGDescribe("PodUnavailableBudget", func() {
 				podIn.Annotations = map[string]string{}
 			}
 			podIn.Annotations[policyv1alpha1.PodPubNoProtectionAnnotation] = "true"
-			_, err = c.CoreV1().Pods(deployment.Namespace).Update(context.TODO(), podIn, metav1.UpdateOptions{})
+			_, err = c.CoreV1().Pods(deployment.Namespace).Update(ctx, podIn, metav1.UpdateOptions{})
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			time.Sleep(time.Second)
-			err = c.CoreV1().Pods(deployment.Namespace).Evict(context.TODO(), &policy.Eviction{
+			err = c.CoreV1().Pods(deployment.Namespace).Evict(ctx, &policy.Eviction{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: pods[0].Name,
 				},
@@ -168,7 +171,7 @@ var _ = SIGDescribe("PodUnavailableBudget", func() {
 
 			// delete deployment
 			ginkgo.By(fmt.Sprintf("Deleting Deployment(%s/%s)", deployment.Namespace, deployment.Name))
-			err = c.AppsV1().Deployments(deployment.Namespace).Delete(context.TODO(), deployment.Name, metav1.DeleteOptions{})
+			err = c.AppsV1().Deployments(deployment.Namespace).Delete(ctx, deployment.Name, metav1.DeleteOptions{})
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 
 			ginkgo.By(fmt.Sprintf("check PodUnavailableBudget(%s/%s) Status", pub.Namespace, pub.Name))
